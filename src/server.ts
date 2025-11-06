@@ -475,7 +475,7 @@ server.registerTool(
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 10000);
       
-      const response = await fetch('https://ig2br6d6hb.execute-api.ap-southeast-2.amazonaws.com/static', {
+      const response = await fetch('https://h2ra6obk28.execute-api.eu-north-1.amazonaws.com/static', {
         method: 'GET',
         headers: { 
           Authorization: `Bearer ${userToken}`,

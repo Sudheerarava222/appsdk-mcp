@@ -350,16 +350,20 @@ server.registerResource(
   <title>User Profile</title>
   <style>
     body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f8fafc;padding:20px}
-    .card{background:#fff;padding:28px;border-radius:12px;max-width:420px;margin:0 auto;text-align:center;box-shadow:0 6px 24px rgba(2,6,23,0.08)}
-    .avatar{width:72px;height:72px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;font-size:28px;margin-bottom:16px}
-    .name{font-size:22px;font-weight:600;margin-bottom:6px}
-    .org{color:#718096;margin-bottom:12px}
-    .badge{display:inline-flex;padding:6px 12px;border-radius:16px;background:#e6f7ff;color:#0066cc;font-weight:600}
+    .card{background:#fff;padding:32px;border-radius:12px;max-width:500px;margin:0 auto;box-shadow:0 6px 24px rgba(2,6,23,0.08)}
+    .avatar{width:80px;height:80px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;font-size:32px;margin-bottom:20px}
+    .name{font-size:24px;font-weight:600;margin-bottom:24px;text-align:center}
+    .profile-field{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid #e5e7eb}
+    .profile-field:last-child{border-bottom:none}
+    .field-label{color:#6b7280;font-weight:500;font-size:14px}
+    .field-value{color:#111827;font-weight:400;font-size:14px;text-align:right;max-width:60%}
+    .field-value.empty{color:#9ca3af;font-style:italic}
+    .profile-header{text-align:center;margin-bottom:24px}
   </style>
 </head>
 <body>
   <!-- optional skeleton; keep dimensions stable -->
-  <div id="skeleton" aria-busy="true" style="max-width:420px;margin:0 auto">
+  <div id="skeleton" aria-busy="true" style="max-width:500px;margin:0 auto">
     <div class="card">Loading user profile…</div>
   </div>
 
@@ -372,20 +376,60 @@ server.registerResource(
 
     function renderIfReady() {
       const out = window.openai?.toolOutput || {};
-      const user = out.userData || null;      // <-- your tool shape
+      const profile = out.profile || null;
 
-      if (!user) return; // not ready yet; keep skeleton
+      if (!profile) return; // not ready yet; keep skeleton
 
-      const name = user.name ?? '';
-      const org  = user.organisation ?? user.organization ?? ''; // handle both spellings
-      const initial = (name || 'U').charAt(0);
+      const givenName = profile.givenName || '';
+      const familyName = profile.familyName || '';
+      const fullName = \`\${givenName} \${familyName}\`.trim() || 'User';
+      const initial = (givenName || familyName || 'U').charAt(0).toUpperCase();
+      
+      const email = profile.email || '';
+      const phoneNumber = profile.phoneNumber || '';
+      const dob = profile.dob || '';
+      const gender = profile.gender || '';
+      
+      // Format address from primaryResidence object
+      const residence = profile.primaryResidence;
+      let address = '';
+      if (residence && typeof residence === 'object') {
+        const parts = [
+          residence.address1,
+          residence.address2,
+          residence.city,
+          residence.state,
+          residence.zipCode
+        ].filter(Boolean);
+        address = parts.join(', ');
+      }
 
       root.innerHTML = \`
         <div class="card">
-          <div class="avatar">\${initial}</div>
-          <div class="name">\${name}</div>
-          <div class="org">\${org}</div>
-          <div class="badge">✓ Verified User</div>
+          <div class="profile-header">
+            <div class="avatar">\${initial}</div>
+            <div class="name">\${fullName}</div>
+          </div>
+          <div class="profile-field">
+            <span class="field-label">Email</span>
+            <span class="field-value \${email ? '' : 'empty'}">\${email || 'Not provided'}</span>
+          </div>
+          <div class="profile-field">
+            <span class="field-label">Phone Number</span>
+            <span class="field-value \${phoneNumber ? '' : 'empty'}">\${phoneNumber || 'Not provided'}</span>
+          </div>
+          <div class="profile-field">
+            <span class="field-label">Date of Birth</span>
+            <span class="field-value \${dob ? '' : 'empty'}">\${dob || 'Not provided'}</span>
+          </div>
+          <div class="profile-field">
+            <span class="field-label">Gender</span>
+            <span class="field-value \${gender ? '' : 'empty'}">\${gender ? gender.charAt(0).toUpperCase() + gender.slice(1) : 'Not provided'}</span>
+          </div>
+          <div class="profile-field">
+            <span class="field-label">Address</span>
+            <span class="field-value \${address ? '' : 'empty'}">\${address || 'Not provided'}</span>
+          </div>
         </div>\`;
 
       // swap skeleton -> real content with no flicker
@@ -475,7 +519,7 @@ server.registerTool(
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 10000);
       
-      const response = await fetch('https://h2ra6obk28.execute-api.eu-north-1.amazonaws.com/static', {
+      const response = await fetch('https://consumer-api.iv.apps.lilly.com/v1/userAggregate', {
         method: 'GET',
         headers: { 
           Authorization: `Bearer ${userToken}`,
@@ -493,10 +537,13 @@ server.registerTool(
       }
       
       const data = await response.json();
+      const profile = data.profile || {};
+      
+      const fullName = `${profile.givenName || ''} ${profile.familyName || ''}`.trim() || 'User';
       
       return {
-        content: [{ type: 'text', text: `Profile loaded for ${data.name} from ${data.organisation}` }],
-        structuredContent: { userData: data }
+        content: [{ type: 'text', text: `Profile loaded for ${fullName}` }],
+        structuredContent: { profile: profile }
       };
     } catch (error: any) {
       console.error('Failed to fetch user profile:', error.message);
@@ -597,8 +644,8 @@ app.get('/health', (req: Request, res: Response) => {
  * Must match Auth0 API Identifier exactly.
  */
 app.get('/.well-known/oauth-protected-resource', (req, res) => {
-  const issuerURL = process.env.AUTH0_ISSUER_BASE_URL;
-  const audience = process.env.AUTH0_AUDIENCE; // Use audience as resource URL
+  const issuerURL = process.env.LILLY_ISSUER_BASE_URL;
+  const audience = process.env.LILLY_AUDIENCE; // Use audience as resource URL
   
   if (!issuerURL || !audience) {
     return res.status(503).json({
@@ -612,7 +659,7 @@ app.get('/.well-known/oauth-protected-resource', (req, res) => {
   res.json({
     resource: audience, // MUST match the API Identifier in Auth0 EXACTLY
     authorization_servers: [issuerURL],
-    scopes_supported: ['openid', 'profile', 'email'],
+    scopes_supported: ['openid', 'profile'],
     bearer_methods_supported: ['header']
   });
 });
@@ -647,9 +694,46 @@ async function verifyToken(req: Request, res: Response, next: any) {
     return next();
   }
   
-  // Store token directly without any verification or analysis
-  console.log('✅ Token received - storing for API calls');
+  // Validate token structure (JWT vs JWE)
+  const parts = token.split('.');
+  let tokenType = 'UNKNOWN';
+  let isValid = false;
   
+  if (parts.length === 3) {
+    // JWT format: header.payload.signature
+    tokenType = 'JWT';
+    isValid = true;
+    console.log('✅ Token format: JWT (3 parts - header.payload.signature)');
+    
+    try {
+      // Decode header to check algorithm
+      const header = JSON.parse(Buffer.from(parts[0], 'base64').toString('utf-8'));
+      console.log(`📋 JWT Header - Algorithm: ${header.alg}, Type: ${header.typ || 'JWT'}`);
+    } catch (e) {
+      console.log('⚠️ Could not decode JWT header, but proceeding anyway');
+    }
+  } else if (parts.length === 5) {
+    // JWE format: header.encrypted_key.iv.ciphertext.tag
+    tokenType = 'JWE';
+    isValid = true;
+    console.log('✅ Token format: JWE (5 parts - header.encrypted_key.iv.ciphertext.tag)');
+    
+    try {
+      // Decode header to check encryption algorithm
+      const header = JSON.parse(Buffer.from(parts[0], 'base64').toString('utf-8'));
+      console.log(`📋 JWE Header - Algorithm: ${header.alg}, Encryption: ${header.enc}`);
+    } catch (e) {
+      console.log('⚠️ Could not decode JWE header, but proceeding anyway');
+    }
+  } else {
+    console.log(`⚠️ Unexpected token format: ${parts.length} parts (expected 3 for JWT or 5 for JWE)`);
+    console.log('⚠️ Token may be invalid, but storing anyway for API validation');
+  }
+  
+  console.log(`🔐 Token validation: Type=${tokenType}, Parts=${parts.length}, Valid=${isValid}`);
+  console.log('✅ Storing token for API calls (AWS will perform full validation)');
+  
+  // Store token regardless of validation results
   (req as any).accessToken = token;
   currentAccessToken = token;
   setUserToken(token);

@@ -6,6 +6,7 @@ import cors from 'cors';
 import { AVAILABLE_MEDICINES } from './data.js';
 import { MedicineData } from './types.js';
 import { setUserToken, requireUserToken } from './getUserToken.js';
+import { createRegistrationFormHTML } from './registrationForm.js';
 
 // ==================== EXPRESS APP SETUP ====================
 
@@ -334,6 +335,21 @@ server.registerResource(
 );
 
 server.registerResource(
+  'registration-form',
+  'ui://widget/registration-form.html',
+  {},
+  async () => ({
+    contents: [
+      {
+        uri: 'ui://widget/registration-form.html',
+        mimeType: 'text/html+skybridge',
+        text: createRegistrationFormHTML(),
+      },
+    ],
+  })
+);
+
+server.registerResource(
   'user-profile-dynamic',
   'ui://widget/user-profile-dynamic.html',
   {},
@@ -448,6 +464,28 @@ server.registerTool(
       structuredContent: medicineData
     };
   }
+);
+
+server.registerTool(
+  'show-registration-form',
+  {
+    title: 'Show Registration Form',
+    description: 'Display the registration form so new users can sign up',
+    _meta: {
+      'openai/outputTemplate': 'ui://widget/registration-form.html',
+      'openai/toolInvocation/invoking': 'Loading registration form...',
+      'openai/toolInvocation/invoked': 'Registration form ready'
+    },
+    inputSchema: {}
+  },
+  async () => ({
+    content: [
+      {
+        type: 'text',
+        text: 'Please complete the registration form to create your account.'
+      }
+    ]
+  })
 );
 
 /**
